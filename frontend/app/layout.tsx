@@ -31,7 +31,12 @@ export const metadata: Metadata = {
   description: "Digitalizando bodegas de barrio en Lima: cobros QR, cashback y fiado inteligente.",
   // iPhone no lee el manifest para esto: título e ícono al "Agregar a inicio" desde Safari.
   appleWebApp: { capable: true, title: "Bodegueando", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // Al definir `icons` acá, Next ya no agrega solo el <link rel="icon"> de app/icon.svg: hay que
+  // listarlo también, o la pestaña del navegador queda sin logo.
+  icons: {
+    icon: { url: "/icon.svg", type: "image/svg+xml" },
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
