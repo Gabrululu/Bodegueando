@@ -9,8 +9,9 @@ import { useExchangeRate } from "@/lib/useExchangeRate";
 import type { TabProps } from "./types";
 
 const REMIND_RESULT: Record<string, string> = {
-  sent: "Recordatorio enviado por Telegram ✓",
-  not_linked: "Este cliente no vinculó Telegram — recuérdale en persona.",
+  sent: "Recordatorio enviado ✓",
+  not_linked: "Este cliente no activó avisos (Telegram ni notificaciones) — recuérdale en persona.",
+  send_failed: "No se pudo enviar. Intenta de nuevo.",
   already_reminded_today: "Ya le recordaste hoy. Mañana puedes volver a hacerlo.",
   no_debt: "Ya no te debe nada.",
 };

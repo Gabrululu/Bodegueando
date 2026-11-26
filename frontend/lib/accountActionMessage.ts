@@ -1,4 +1,4 @@
-import type { Hex } from "viem";
+import { keccak256, toBytes, type Hex } from "viem";
 
 /**
  * Mensajes que la dueña de una cuenta firma para autorizar una acción en una ruta de la API
@@ -14,6 +14,7 @@ const TITLES = {
   "fiado-score": "recalcular el fiado de mi bodega",
   "fiado-remind": "recordarle a un cliente su deuda de fiado",
   "telegram-link": "vincular mi cuenta con Telegram",
+  "push-subscribe": "recibir notificaciones en este dispositivo",
 } as const;
 
 export type AccountAction = keyof typeof TITLES;
@@ -31,6 +32,14 @@ export function accountActionMessage(
     ...Object.entries(details).map(([key, value]) => `${key}: ${value}`),
     `Fecha: ${new Date(issuedAt).toISOString()}`,
   ].join("\n");
+}
+
+/**
+ * Identifica un dispositivo suscrito a push dentro del mensaje firmado ("push-subscribe"), sin
+ * meter el endpoint completo (una URL larga y secreta) en el texto que ve la persona al firmar.
+ */
+export function pushDeviceTag(endpoint: string): string {
+  return keccak256(toBytes(endpoint)).slice(0, 18);
 }
 
 /** Navegador: firma la acción con la wallet dueña y devuelve lo que la ruta espera en el body. */

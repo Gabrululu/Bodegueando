@@ -24,6 +24,7 @@ import {
 } from "@/lib/contracts";
 import { confianzaLabel } from "@/lib/fiado";
 import { useExchangeRate } from "@/lib/useExchangeRate";
+import { PushNotificationsCard } from "@/components/pwa/PushNotificationsCard";
 import { signAccountAction } from "@/lib/accountActionMessage";
 import { sendAndWait, useSmartAccountClient } from "@/lib/smartAccount";
 import { formatPuntos, withStablecoinApproval } from "@/lib/stablecoin";
@@ -1166,6 +1167,14 @@ export function BuyerPanel({ initialCode }: { initialCode?: string } = {}) {
             <p className="text-xs text-[#6b6d64]">Generando tu código…</p>
           )}
         </section>
+      )}
+
+      {isConnected && address && (
+        <PushNotificationsCard
+          address={address}
+          signAsOwner={signAsOwner}
+          description="Te avisamos cuando una bodega te recuerde un fiado pendiente, aunque tengas la app cerrada."
+        />
       )}
 
       {isConnected && TELEGRAM_BOT_USERNAME && (

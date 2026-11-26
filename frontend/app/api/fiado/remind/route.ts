@@ -5,13 +5,15 @@ import { fiadoScoringAbi, fiadoScoringAddress } from "@/lib/contracts";
 import { accountActionMessage } from "@/lib/accountActionMessage";
 import { getOrCreateCode } from "@/lib/bodegaCodes";
 import { getExchangeRates } from "@/lib/exchangeRate";
-import { setIfNotExists } from "@/lib/kv";
+import { deleteKey, setIfNotExists } from "@/lib/kv";
 import { verifyBodegaOwner } from "@/lib/ownerAuth";
+import { sendPushToAddress } from "@/lib/push";
 import { getChatIdForBodega, sendTelegramMessage } from "@/lib/telegram";
 
 /**
- * "Recordarle" desde la lista de "Quién te debe": le manda al cliente, por Telegram, un aviso de
- * su deuda de fiado con una bodega.
+ * "Recordarle" desde la lista de "Quién te debe": le manda al cliente un aviso de su deuda de
+ * fiado con una bodega, por Telegram (si vinculó un chat) y como notificación push (si activó
+ * las notificaciones en algún dispositivo, ver lib/push.ts).
  *
  * A diferencia de /api/telegram/notify, acá quien llama no elige el texto: el mensaje se arma en
  * el servidor con la deuda leída on-chain (`FiadoScoring.getFiadoDebt`), y solo se manda si de
@@ -65,22 +67,34 @@ export async function POST(request: NextRequest) {
   }
 
   const chatId = await getChatIdForBodega(customer);
-  if (!chatId) {
-    return NextResponse.json({ sent: false, reason: "not_linked" });
-  }
 
   const today = new Date().toISOString().slice(0, 10);
-  const firstToday = await setIfNotExists(`fiado-remind:${bodega.toLowerCase()}:${customer.toLowerCase()}:${today}`, "1");
-  if (!firstToday) {
+  const onceKey = `fiado-remind:${bodega.toLowerCase()}:${customer.toLowerCase()}:${today}`;
+  if (!(await setIfNotExists(onceKey, "1"))) {
     return NextResponse.json({ sent: false, reason: "already_reminded_today" });
   }
 
   const [{ usdPen }, bodegaCode] = await Promise.all([getExchangeRates(), getOrCreateCode("bodega", bodega)]);
+  const soles = (debtUsd * usdPen).toFixed(2);
   const text =
     `🔔 Recordatorio de Bodegueando\n` +
-    `Tienes S/ ${(debtUsd * usdPen).toFixed(2)} pendiente de fiado en la bodega #${bodegaCode}.\n` +
+    `Tienes S/ ${soles} pendiente de fiado en la bodega #${bodegaCode}.\n` +
     `Puedes pagarlo desde la app, escribiendo el código de la bodega.`;
 
-  const sent = await sendTelegramMessage(chatId, text);
-  return NextResponse.json({ sent });
+  const [telegram, push] = await Promise.all([
+    chatId ? sendTelegramMessage(chatId, text) : Promise.resolve(false),
+    sendPushToAddress(customer, {
+      title: "Recordatorio de fiado",
+      body: `Tienes S/ ${soles} pendiente en la bodega #${bodegaCode}. Toca para pagarlo.`,
+      // La misma página que abre el QR de la bodega: ya trae la bodega cargada para pagarle.
+      url: `/pagar/${bodegaCode}`,
+      tag: `fiado-remind:${bodega.toLowerCase()}`,
+    }),
+  ]);
+  if (!telegram && !push) {
+    // No llegó por ningún canal: no cuenta como el recordatorio del día.
+    await deleteKey(onceKey);
+    return NextResponse.json({ sent: false, reason: chatId ? "send_failed" : "not_linked" });
+  }
+  return NextResponse.json({ sent: true, telegram, push });
 }

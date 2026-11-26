@@ -177,6 +177,55 @@ export async function deleteKey(key: string): Promise<void> {
 }
 
 /**
+ * Hashes (HSET/HGETALL/HDEL en Redis): un mapa campo→valor bajo una clave, donde escribir o
+ * borrar un campo es atómico y no toca los demás — para colecciones chicas que varios requests
+ * pueden modificar a la vez sin pisarse (a diferencia de leer y reescribir un JSON entero). Igual
+ * que getValues, el cliente de Upstash devuelve ya parseados los valores que son JSON válido.
+ * En el fallback de archivo, el hash se guarda como un objeto JSON serializado en `_kv.json`.
+ */
+function readFileHash(data: Record<string, string>, key: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(data[key] ?? "{}");
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setHashField(key: string, field: string, value: string): Promise<void> {
+  if (redis) {
+    await redis.hset(key, { [field]: value });
+    return;
+  }
+  await withFileMutex(() => {
+    const data = readKvFile();
+    data[key] = JSON.stringify({ ...readFileHash(data, key), [field]: value });
+    writeKvFile(data);
+  });
+}
+
+export async function getHash(key: string): Promise<Record<string, unknown>> {
+  if (redis) return (await redis.hgetall<Record<string, unknown>>(key)) ?? {};
+  return withFileMutex(() => readFileHash(readKvFile(), key));
+}
+
+export async function deleteHashFields(key: string, fields: string[]): Promise<void> {
+  if (fields.length === 0) return;
+  if (redis) {
+    await redis.hdel(key, ...fields);
+    return;
+  }
+  await withFileMutex(() => {
+    const data = readKvFile();
+    const hash = readFileHash(data, key);
+    for (const field of fields) delete hash[field];
+    if (Object.keys(hash).length > 0) data[key] = JSON.stringify(hash);
+    else delete data[key];
+    writeKvFile(data);
+  });
+}
+
+/**
  * Incrementa `key` en 1 (atómico) y devuelve el nuevo valor. Arranca en 0 si no existía.
  * Con `ttlSeconds`, Redis la borra sola al vencer (contadores de rate limit); el fallback de
  * archivo ignora el TTL, igual que setIfNotExists.

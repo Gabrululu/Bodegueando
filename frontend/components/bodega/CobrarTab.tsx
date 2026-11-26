@@ -14,6 +14,7 @@ import {
 } from "@/lib/bodega/ui";
 import { useExchangeRate } from "@/lib/useExchangeRate";
 import { SalesChart } from "./SalesChart";
+import { PushNotificationsCard } from "@/components/pwa/PushNotificationsCard";
 import { TelegramCard } from "./TelegramCard";
 import type { TabProps } from "./types";
 
@@ -144,6 +145,11 @@ export function CobrarTab({ address, signAsOwner }: TabProps) {
         )}
       </section>
 
+      <PushNotificationsCard
+        address={address}
+        signAsOwner={signAsOwner}
+        description="Te avisamos al instante cada vez que te pagan, aunque tengas la app cerrada."
+      />
       <TelegramCard address={address} signAsOwner={signAsOwner} />
     </div>
   );

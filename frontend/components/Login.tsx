@@ -1,6 +1,7 @@
 "use client";
 
 import { usePrivy } from "@privy-io/react-auth";
+import { unregisterPushOnThisDevice } from "@/components/pwa/PushNotificationsCard";
 
 /**
  * Login por teléfono o correo (Privy), nunca "conecta tu wallet" — la wallet embebida se
@@ -19,7 +20,7 @@ export function Login() {
     return (
       <div className="flex items-center gap-2 text-sm">
         <span className="text-[#6b6d64]">{label}</span>
-        <button onClick={() => logout()} className="cursor-pointer text-[#0a0a0b] underline underline-offset-2">
+        <button onClick={() => unregisterPushOnThisDevice().then(() => logout())} className="cursor-pointer text-[#0a0a0b] underline underline-offset-2">
           Salir
         </button>
       </div>

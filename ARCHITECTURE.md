@@ -706,6 +706,21 @@ the home screen and opens like an app, with no browser bar:
   serves `public/offline.html` when a page is opened without internet. Registered by
   `components/pwa/ServiceWorkerRegistrar.tsx` in production only; `next.config.ts` serves it with
   `no-cache` (so a new version arrives on the next visit) and a same-origin script CSP.
+- **Push notifications (`lib/push.ts`, Web Push + VAPID)** — the same alerts as Telegram, as
+  native phone notifications, even with the app closed: a payment received (bodega) and a fiado
+  reminder (customer, opening `/pagar/<code>` to pay right away). `/api/telegram/notify` and
+  `/api/fiado/remind` send through both channels and count as delivered if either works.
+  Subscribing (`POST /api/push/subscribe`, card "Notificaciones en este celular" in Cobrar and in
+  the customer panel) requires the account owner's signature over that device, since whoever
+  subscribes receives that account's alerts; unsubscribing only needs the secret endpoint. Up to
+  5 devices per account in `lib/kv.ts`, as a hash with one field per device (adding, removing or
+  dropping a device touches only its field, so two phones subscribing at once can't overwrite each
+  other); subscriptions the push service reports as gone (404/410)
+  are dropped. Logging out ("Salir") unsubscribes the device from every account that used it, so a
+  shared phone doesn't keep showing the previous person's alerts. On iPhone it needs the app installed on the home screen (iOS 16.4+). Keys:
+  `npx web-push generate-vapid-keys` → `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+  `VAPID_SUBJECT`. `public/sw.js` shows the notification and, on tap, opens its page (own paths
+  only).
 - **`components/pwa/InstallAppBanner.tsx`** — shown in `/app` after login: on Android/Chrome it
   keeps the browser's `beforeinstallprompt` event and its "Instalar" button opens the native
   dialog; on iPhone Safari (no such event) it explains Compartir → "Agregar a inicio". Hidden when
@@ -932,6 +947,7 @@ already built and tested on testnet.
 | Amounts in soles (PEN), never ETH/USDG, with a real exchange rate | ✅ USD→PEN, see "Deliberate hackathon shortcuts" |
 | Automatic test-balance faucet for new accounts | ✅ Once per account, in USDG |
 | Installable app (PWA: manifest, icons, offline page, install banner) | ✅ Chrome reports it installable — see "Installable app (PWA)" |
+| Push notifications (payments, fiado reminders) | ✅ Web Push, alongside Telegram — see "Installable app (PWA)" |
 | Map of nearby bodegas (mapcn.dev / MapLibre) | ✅ Each bodega saves its location; customers pay straight from the pin |
 | `BeneficioToken` — restricted social programs (Vaso de Leche, Qali Warma, Pensión 65) | ✅ Deployed; admin issuance UI in the bodega panel + redemption UI in the customer panel |
 | `InvoiceEscrow` (fiado with partial collateral) | ✅ Deployed and verified |
@@ -941,6 +957,7 @@ already built and tested on testnet.
 | On-chain credit line consuming the ZK certificate (`CreditLine.sol`) | ✅ Deployed and verified — less collateral the better the certified score |
 | WhatsApp notifications | 🔜 Coming — stub in `app/api/whatsapp/webhook/route.ts` |
 | Real soles ↔ USDG ramps | 🔜 Roadmap — integrate a conversion provider already licensed in Peru, not our own token; see "Business model" in the README |
+| Deployment on Arbitrum One (mainnet) | 🔜 Roadmap — after a contract audit. Contracts point to real USDG (`0x004B…9bbC`); `PuntosPaymaster` funded with real ETH and its alerts tuned; a fresh `FiadoScoring` (starts with a clean, USD-only history — and if Stylus activations are still paused, a decision on how to ship it); no faucet; Privy/Pimlico/Upstash on production plans |
 
 ### Target demo flow (judges)
 
